@@ -143,6 +143,30 @@ h2 {
   margin-bottom: 20px;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.compact-copy {
+  margin: 10px 0 0;
+}
+
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
 .back-link {
   display: inline-flex;
   margin-bottom: 10px;
@@ -156,10 +180,83 @@ h2 {
   gap: 20px;
 }
 
-.login-panel {
-  padding: 26px;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  align-items: center;
+.auth-grid {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.auth-card {
+  min-height: 100%;
+}
+
+.auth-centered-shell {
+  width: min(420px, 100%);
+  margin: 28px auto 0;
+}
+
+.auth-intro {
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.auth-intro h2 {
+  font-size: 2.1rem;
+  margin-top: 8px;
+}
+
+.auth-intro p:last-child {
+  margin: 10px 0 0;
+  color: var(--muted);
+}
+
+.auth-tab-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  width: 100%;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.auth-tab-button {
+  background: transparent;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  padding: 12px 18px;
+  font-weight: 600;
+}
+
+.auth-tab-button.active {
+  color: var(--text);
+  border-bottom-color: var(--text);
+}
+
+.auth-single-card {
+  padding: 20px;
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+}
+
+.auth-form-panel {
+  gap: 12px;
+}
+
+.auth-form-panel label span {
+  font-size: 0.86rem;
+  color: #475467;
+}
+
+.auth-submit-button {
+  color: #fff;
+  background: #111827;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.auth-submit-button:hover {
+  background: #0f172a;
 }
 
 .dashboard-grid {
@@ -203,8 +300,8 @@ label {
 
 input {
   width: 100%;
-  padding: 14px 16px;
-  border-radius: 12px;
+  padding: 13px 14px;
+  border-radius: 8px;
   border: 1px solid var(--line);
   background: var(--surface-strong);
   color: var(--text);
@@ -410,6 +507,10 @@ button:hover {
   color: #b13030;
 }
 
+.success-text {
+  color: #157347;
+}
+
 .empty-state {
   padding: 28px;
   border-radius: 16px;
@@ -444,7 +545,16 @@ button:hover {
     align-items: flex-start;
   }
 
+  .header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
   .stats-grid {
     grid-template-columns: 1fr;
+  }
+
+  .auth-centered-shell {
+    width: 100%;
   }
 }

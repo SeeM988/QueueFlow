@@ -13,24 +13,57 @@
           <a class="back-link" href="./index.html">Back</a>
           <p class="eyebrow">QueueFlow</p>
           <h1>Waitlist dashboard</h1>
+          <p id="venueSubheading" class="hero-copy compact-copy">Create an account or sign in to manage your venue.</p>
         </div>
-        <button id="logoutButton" class="ghost-button hidden">Log out</button>
+        <div class="header-actions">
+          <span id="adminIdentity" class="user-chip hidden"></span>
+          <button id="logoutButton" class="ghost-button hidden">Log out</button>
+        </div>
       </header>
 
-      <section id="loginPanel" class="panel login-panel">
-        <div class="panel-copy">
-          <p class="eyebrow">Staff Access</p>
-          <h2>Sign in to manage the waitlist</h2>
-          <p>Default password: <code>admin123</code></p>
+      <section id="authPanel" class="auth-centered-shell">
+        <div class="auth-intro">
+          <p class="eyebrow">QueueFlow</p>
+          <h2>Staff access</h2>
+          <p>Sign in to manage your venue, or create an account to start a new waitlist.</p>
         </div>
-        <form id="loginForm" class="form-stack">
-          <label>
-            <span>Password</span>
-            <input id="adminPassword" type="password" placeholder="Enter password" required />
-          </label>
-          <button type="submit" class="primary-button">Login</button>
-          <p id="loginError" class="inline-error hidden">Incorrect password.</p>
-        </form>
+
+        <div class="auth-tab-row" role="tablist" aria-label="Authentication tabs">
+          <button id="loginTabButton" type="button" class="auth-tab-button active" data-auth-tab="login">Log in</button>
+          <button id="signupTabButton" type="button" class="auth-tab-button" data-auth-tab="signup">Sign up</button>
+        </div>
+
+        <section id="authShell" class="panel auth-single-card">
+          <form id="loginForm" class="form-stack auth-form-panel" data-auth-panel="login">
+            <label>
+              <span>Email</span>
+              <input id="loginEmail" type="email" placeholder="you@example.com" required />
+            </label>
+            <label>
+              <span>Password</span>
+              <input id="loginPassword" type="password" placeholder="Enter your password" required />
+            </label>
+            <button type="submit" class="auth-submit-button">Log in</button>
+            <p id="loginMessage" class="inline-error hidden"></p>
+          </form>
+
+          <form id="signupForm" class="form-stack auth-form-panel hidden" data-auth-panel="signup">
+            <label>
+              <span>Venue name</span>
+              <input id="signupVenueName" type="text" placeholder="Harbor House" required />
+            </label>
+            <label>
+              <span>Email</span>
+              <input id="signupEmail" type="email" placeholder="you@example.com" required />
+            </label>
+            <label>
+              <span>Password</span>
+              <input id="signupPassword" type="password" placeholder="Create a password" required />
+            </label>
+            <button type="submit" class="auth-submit-button">Create account</button>
+            <p id="signupMessage" class="inline-error hidden"></p>
+          </form>
+        </section>
       </section>
 
       <section id="adminApp" class="hidden">

@@ -11,7 +11,7 @@
       <header class="page-header">
         <div>
           <a class="back-link" href="./index.html">Back</a>
-          <p class="eyebrow">QueueFlow</p>
+          <p id="customerPageEyebrow" class="eyebrow">QueueFlow</p>
           <h1 id="customerPageTitle">Join the waitlist</h1>
         </div>
       </header>
@@ -22,6 +22,7 @@
             <div>
               <p class="eyebrow">Join Waitlist</p>
               <h2>Add your details</h2>
+              <p id="joinHint" class="compact-copy">Add your details to join the waitlist.</p>
             </div>
           </div>
 
@@ -69,6 +70,12 @@
           <p class="refresh-note">
             This page refreshes automatically.
           </p>
+        </section>
+
+        <section id="unavailableState" class="panel hidden">
+          <p class="eyebrow">Unavailable</p>
+          <h2>This waitlist link is no longer active.</h2>
+          <p class="refresh-note">Please scan a valid venue QR code or ask staff for a new link.</p>
         </section>
       </section>
     </main>
