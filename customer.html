@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Join Queue</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="customer-body">
+    <main class="page-shell">
+      <header class="page-header">
+        <div>
+          <a class="back-link" href="./index.html">Back</a>
+          <p class="eyebrow">QueueFlow</p>
+          <h1 id="customerPageTitle">Join the waitlist</h1>
+        </div>
+      </header>
+
+      <section class="customer-layout">
+        <section id="joinPanel" class="panel">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Join Waitlist</p>
+              <h2>Add your details</h2>
+            </div>
+          </div>
+
+          <form id="joinForm" class="form-stack">
+            <label>
+              <span>Name</span>
+              <input id="customerName" type="text" maxlength="30" placeholder="Your name" required />
+            </label>
+
+            <label>
+              <span>Party size</span>
+              <input id="partySize" type="number" min="1" max="20" value="2" required />
+            </label>
+
+            <button type="submit" class="primary-button">Join waitlist</button>
+          </form>
+        </section>
+
+        <section id="ticketPanel" class="panel hidden">
+          <div class="panel-heading">
+            <div>
+              <p class="eyebrow">Live Status</p>
+              <h2>Your place in line</h2>
+            </div>
+            <span id="statusBadge" class="status-badge waiting">Waiting</span>
+          </div>
+
+          <div class="ticket-card">
+            <p class="ticket-number-label">Queue number</p>
+            <strong id="ticketNumber" class="ticket-number">A01</strong>
+            <p id="ticketSummary" class="ticket-copy"></p>
+          </div>
+
+          <div class="status-grid">
+            <article class="status-card">
+              <span>People ahead</span>
+              <strong id="peopleAhead">0</strong>
+            </article>
+            <article class="status-card">
+              <span>Current status</span>
+              <strong id="customerStatusText">Waiting</strong>
+            </article>
+          </div>
+
+          <p class="refresh-note">
+            This page refreshes automatically.
+          </p>
+        </section>
+      </section>
+    </main>
+
+    <div id="turnModal" class="turn-modal hidden">
+      <div class="turn-modal-card">
+        <p class="eyebrow">You're up</p>
+        <h2>Please head to the host stand.</h2>
+        <button id="dismissTurnModal" class="primary-button">OK</button>
+      </div>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

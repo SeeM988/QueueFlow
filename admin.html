@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Admin Queue Dashboard</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="dashboard-body">
+    <main class="page-shell">
+      <header class="page-header">
+        <div>
+          <a class="back-link" href="./index.html">Back</a>
+          <p class="eyebrow">QueueFlow</p>
+          <h1>Waitlist dashboard</h1>
+        </div>
+        <button id="logoutButton" class="ghost-button hidden">Log out</button>
+      </header>
+
+      <section id="loginPanel" class="panel login-panel">
+        <div class="panel-copy">
+          <p class="eyebrow">Staff Access</p>
+          <h2>Sign in to manage the waitlist</h2>
+          <p>Default password: <code>admin123</code></p>
+        </div>
+        <form id="loginForm" class="form-stack">
+          <label>
+            <span>Password</span>
+            <input id="adminPassword" type="password" placeholder="Enter password" required />
+          </label>
+          <button type="submit" class="primary-button">Login</button>
+          <p id="loginError" class="inline-error hidden">Incorrect password.</p>
+        </form>
+      </section>
+
+      <section id="adminApp" class="hidden">
+        <div class="dashboard-grid">
+          <section class="panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Venue Setup</p>
+                <h2>Share your join link</h2>
+              </div>
+            </div>
+
+            <form id="storeForm" class="form-stack">
+              <label>
+                <span>Venue name</span>
+                <input id="storeNameInput" type="text" maxlength="40" placeholder="Harbor House" />
+              </label>
+              <div class="inline-button-row">
+                <button type="submit" class="primary-button">Save changes</button>
+                <button type="button" id="clearQueueButton" class="secondary-button">Clear waitlist</button>
+              </div>
+            </form>
+
+            <div class="qr-block">
+              <div>
+                <p class="mini-label">Guest join link</p>
+                <a id="joinLink" class="join-link" href="#" target="_blank" rel="noreferrer"></a>
+              </div>
+              <button id="copyLinkButton" class="secondary-button">Copy link</button>
+            </div>
+
+            <div class="qr-frame">
+              <img id="qrImage" alt="Queue QR code" />
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-heading">
+              <div>
+                <p class="eyebrow">Live Waitlist</p>
+                <h2>Manage guest flow</h2>
+              </div>
+              <button id="callNextButton" class="primary-button">Call next guest</button>
+            </div>
+
+            <div class="stats-grid">
+              <article class="stat-card">
+                <span>Waiting</span>
+                <strong id="waitingCount">0</strong>
+              </article>
+              <article class="stat-card">
+                <span>Called</span>
+                <strong id="calledCount">0</strong>
+              </article>
+              <article class="stat-card">
+                <span>Seated</span>
+                <strong id="seatedCount">0</strong>
+              </article>
+            </div>
+
+            <div id="queueList" class="queue-list"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
