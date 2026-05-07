@@ -3,17 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Admin Queue Dashboard</title>
-    <link rel="stylesheet" href="./styles.css" />
+    <title>QFlow Admin Dashboard</title>
+    <link rel="stylesheet" href="/styles.css" />
   </head>
   <body class="dashboard-body">
     <main class="page-shell">
       <header class="page-header">
         <div>
           <a class="back-link" href="./index.html">Back</a>
-          <p class="eyebrow">QueueFlow</p>
+          <p class="eyebrow">QFlow</p>
           <h1>Waitlist dashboard</h1>
-          <p id="venueSubheading" class="hero-copy compact-copy">Create an account or sign in to manage your venue.</p>
+          <p id="adminSubheading" class="hero-copy compact-copy">Create an account or sign in to manage your venue.</p>
         </div>
         <div class="header-actions">
           <span id="adminIdentity" class="user-chip hidden"></span>
@@ -23,7 +23,7 @@
 
       <section id="authPanel" class="auth-centered-shell">
         <div class="auth-intro">
-          <p class="eyebrow">QueueFlow</p>
+          <p class="eyebrow">QFlow</p>
           <h2>Staff access</h2>
           <p>Sign in to manage your venue, or create an account to start a new waitlist.</p>
         </div>
@@ -49,8 +49,8 @@
 
           <form id="signupForm" class="form-stack auth-form-panel hidden" data-auth-panel="signup">
             <label>
-              <span>Venue name</span>
-              <input id="signupVenueName" type="text" placeholder="Harbor House" required />
+              <span>Business name</span>
+              <input id="signupBusinessName" type="text" placeholder="Curtin Cafe" required />
             </label>
             <label>
               <span>Email</span>
@@ -71,20 +71,35 @@
           <section class="panel">
             <div class="panel-heading">
               <div>
-                <p class="eyebrow">Venue Setup</p>
-                <h2>Share your join link</h2>
+                <p class="eyebrow">Queue Setup</p>
+                <h2>Create your queue</h2>
               </div>
             </div>
 
-            <form id="storeForm" class="form-stack">
+            <form id="queueForm" class="form-stack">
               <label>
-                <span>Venue name</span>
-                <input id="storeNameInput" type="text" maxlength="40" placeholder="Harbor House" />
+                <span>Queue name</span>
+                <input id="queueNameInput" type="text" maxlength="60" placeholder="Lunch Queue" required />
               </label>
-              <div class="inline-button-row">
-                <button type="submit" class="primary-button">Save changes</button>
-                <button type="button" id="clearQueueButton" class="secondary-button">Clear waitlist</button>
+              <label>
+                <span>Business name</span>
+                <input id="businessNameInput" type="text" maxlength="60" placeholder="Curtin Cafe" required />
+              </label>
+              <label>
+                <span>Average service time (minutes)</span>
+                <input id="averageServiceTimeInput" type="number" min="1" max="180" value="5" required />
+              </label>
+              <div>
+                <div class="section-row">
+                  <p class="mini-label">Custom questions</p>
+                  <button type="button" id="addQuestionButton" class="secondary-button">Add question</button>
+                </div>
+                <div id="questionList" class="question-list"></div>
               </div>
+              <div class="inline-button-row">
+                <button type="submit" class="primary-button">Create queue</button>
+              </div>
+              <p id="queueMessage" class="inline-error hidden"></p>
             </form>
 
             <div class="qr-block">
@@ -119,8 +134,8 @@
                 <strong id="calledCount">0</strong>
               </article>
               <article class="stat-card">
-                <span>Seated</span>
-                <strong id="seatedCount">0</strong>
+                <span>Resolved</span>
+                <strong id="resolvedCount">0</strong>
               </article>
             </div>
 
@@ -130,6 +145,6 @@
       </section>
     </main>
 
-    <script src="./app.js"></script>
+    <script src="/app.js"></script>
   </body>
 </html>

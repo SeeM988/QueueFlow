@@ -292,13 +292,50 @@ h2 {
   flex-wrap: wrap;
 }
 
+.section-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.question-list {
+  display: grid;
+  gap: 12px;
+}
+
+.question-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 120px auto auto;
+  gap: 10px;
+  align-items: end;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.checkbox-label {
+  display: inline-flex;
+  grid-template-columns: auto;
+  gap: 8px;
+  align-items: center;
+  min-height: 47px;
+}
+
+.checkbox-label input {
+  width: auto;
+}
+
 label {
   display: grid;
   gap: 8px;
   font-weight: 600;
 }
 
-input {
+input,
+select {
   width: 100%;
   padding: 13px 14px;
   border-radius: 8px;
@@ -306,6 +343,10 @@ input {
   background: var(--surface-strong);
   color: var(--text);
   font: inherit;
+}
+
+select {
+  appearance: none;
 }
 
 button {
@@ -320,6 +361,12 @@ button {
 
 button:hover {
   transform: translateY(-1px);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none;
 }
 
 .primary-button {
@@ -462,7 +509,7 @@ button:hover {
   color: #157347;
 }
 
-.status-badge.seated {
+.status-badge.resolved {
   background: #e8f0ff;
   color: #1d4ed8;
 }
@@ -551,6 +598,10 @@ button:hover {
   }
 
   .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .question-row {
     grid-template-columns: 1fr;
   }
 

@@ -3,15 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Join Queue</title>
-    <link rel="stylesheet" href="./styles.css" />
+    <title>Join QFlow Queue</title>
+    <link rel="stylesheet" href="/styles.css" />
   </head>
   <body class="customer-body">
     <main class="page-shell">
       <header class="page-header">
         <div>
           <a class="back-link" href="./index.html">Back</a>
-          <p id="customerPageEyebrow" class="eyebrow">QueueFlow</p>
+          <p id="customerPageEyebrow" class="eyebrow">QFlow</p>
           <h1 id="customerPageTitle">Join the waitlist</h1>
         </div>
       </header>
@@ -33,9 +33,11 @@
             </label>
 
             <label>
-              <span>Party size</span>
-              <input id="partySize" type="number" min="1" max="20" value="2" required />
+              <span>Phone</span>
+              <input id="customerPhone" type="tel" maxlength="24" placeholder="0412345678" required />
             </label>
+
+            <div id="questionFields" class="form-stack"></div>
 
             <button type="submit" class="primary-button">Join waitlist</button>
           </form>
@@ -52,14 +54,18 @@
 
           <div class="ticket-card">
             <p class="ticket-number-label">Queue number</p>
-            <strong id="ticketNumber" class="ticket-number">A01</strong>
+            <strong id="ticketNumber" class="ticket-number">-</strong>
             <p id="ticketSummary" class="ticket-copy"></p>
           </div>
 
           <div class="status-grid">
             <article class="status-card">
-              <span>People ahead</span>
-              <strong id="peopleAhead">0</strong>
+              <span>Position</span>
+              <strong id="queuePosition">0</strong>
+            </article>
+            <article class="status-card">
+              <span>Estimated wait</span>
+              <strong><span id="estimatedWaitMinutes">0</span> min</strong>
             </article>
             <article class="status-card">
               <span>Current status</span>
@@ -75,7 +81,7 @@
         <section id="unavailableState" class="panel hidden">
           <p class="eyebrow">Unavailable</p>
           <h2>This waitlist link is no longer active.</h2>
-          <p class="refresh-note">Please scan a valid venue QR code or ask staff for a new link.</p>
+          <p id="unavailableMessage" class="refresh-note">Please scan a valid queue QR code or ask staff for a new link.</p>
         </section>
       </section>
     </main>
@@ -88,6 +94,6 @@
       </div>
     </div>
 
-    <script src="./app.js"></script>
+    <script src="/app.js"></script>
   </body>
 </html>

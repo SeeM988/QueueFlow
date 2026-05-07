@@ -1,131 +1,7 @@
-const STORAGE_KEY = "queue-system-state-v2";
-const LEGACY_STORAGE_KEY = "queue-system-state-v1";
-const CUSTOMER_TICKET_KEY = "queue-system-ticket";
-const ADMIN_SESSION_KEY = "queue-system-admin-session";
-const DEFAULT_SHOP_ID = "main-store";
-
-function slugify(value) {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 32) || "venue";
-}
-
-function createVenue({ id, name, adminId = null }) {
-  return {
-    id,
-    name,
-    adminId,
-    queue: [],
-    counters: {
-      lastNumber: 0,
-    },
-  };
-}
-
-function createDefaultState() {
-  return {
-    admins: [],
-    venues: {},
-  };
-}
-
-function migrateLegacyState() {
-  const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
-  if (!legacyRaw) return createDefaultState();
-
-  try {
-    const legacy = JSON.parse(legacyRaw);
-    const venueId = legacy?.store?.id || DEFAULT_SHOP_ID;
-    const venueName = legacy?.store?.name || "Harbor House";
-
-    return {
-      admins: [],
-      venues: {
-        [venueId]: {
-          id: venueId,
-          name: venueName,
-          adminId: null,
-          queue: Array.isArray(legacy.queue) ? legacy.queue : [],
-          counters: {
-            lastNumber: Number(legacy?.counters?.lastNumber || 0),
-          },
-        },
-      },
-    };
-  } catch {
-    return createDefaultState();
-  }
-}
-
-function normalizeState(rawState) {
-  const base = createDefaultState();
-  const state = rawState && typeof rawState === "object" ? rawState : {};
-  const admins = Array.isArray(state.admins) ? state.admins : [];
-  const venuesInput = state.venues && typeof state.venues === "object" ? state.venues : {};
-  const venues = {};
-
-  Object.entries(venuesInput).forEach(([key, venue]) => {
-    if (!venue || typeof venue !== "object") return;
-    const venueId = venue.id || key;
-    venues[venueId] = {
-      id: venueId,
-      name: venue.name || "Untitled Venue",
-      adminId: venue.adminId || null,
-      queue: Array.isArray(venue.queue) ? venue.queue : [],
-      counters: {
-        lastNumber: Number(venue?.counters?.lastNumber || 0),
-      },
-    };
-  });
-
-  return {
-    ...base,
-    admins,
-    venues,
-  };
-}
-
-function loadState() {
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) {
-    const migrated = migrateLegacyState();
-    saveState(migrated);
-    return migrated;
-  }
-
-  try {
-    return normalizeState(JSON.parse(raw));
-  } catch {
-    const fallback = migrateLegacyState();
-    saveState(fallback);
-    return fallback;
-  }
-}
-
-function saveState(state) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizeState(state)));
-}
-
-function updateState(updater) {
-  const current = loadState();
-  const nextState = updater(current);
-  saveState(nextState);
-  return loadState();
-}
-
-function shopJoinLink(shopId) {
-  const url = new URL("./customer.html", window.location.href);
-  url.searchParams.set("shop", shopId);
-  return url.toString();
-}
-
-function getShopIdFromUrl() {
-  const params = new URLSearchParams(window.location.search);
-  return params.get("shop") || DEFAULT_SHOP_ID;
-}
+const CUSTOMER_TICKET_KEY = "qflow-ticket-session";
+const ADMIN_SESSION_KEY = "qflow-admin-session";
+const API_BASE = window.QFLOW_API_BASE || "";
+const VALID_STATUSES = ["waiting", "called", "resolved"];
 
 function setText(id, value) {
   const node = document.getElementById(id);
@@ -134,45 +10,41 @@ function setText(id, value) {
   }
 }
 
-function formatQueueNumber(value) {
-  return `A${String(value).padStart(2, "0")}`;
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
 }
 
-function getWaitingCustomers(queue) {
-  return queue.filter((item) => item.status === "waiting");
+function clearMessage(node) {
+  if (!node) return;
+  node.textContent = "";
+  node.classList.add("hidden");
 }
 
-function getCalledCustomers(queue) {
-  return queue.filter((item) => item.status === "called");
-}
-
-function getSeatedCustomers(queue) {
-  return queue.filter((item) => item.status === "seated");
-}
-
-function getStoredTickets() {
-  try {
-    return JSON.parse(sessionStorage.getItem(CUSTOMER_TICKET_KEY) || "{}");
-  } catch {
-    return {};
-  }
-}
-
-function getStoredTicket(shopId) {
-  const allTickets = getStoredTickets();
-  return allTickets[shopId] || null;
-}
-
-function storeTicket(shopId, ticketId) {
-  const allTickets = getStoredTickets();
-  allTickets[shopId] = ticketId;
-  sessionStorage.setItem(CUSTOMER_TICKET_KEY, JSON.stringify(allTickets));
+function showMessage(node, message, type = "error") {
+  if (!node) return;
+  node.textContent = message;
+  node.classList.remove("hidden");
+  node.classList.toggle("success-text", type === "success");
+  node.classList.toggle("inline-error", type !== "success");
 }
 
 function statusLabel(status) {
   if (status === "called") return "Called";
-  if (status === "seated") return "Seated";
+  if (status === "resolved") return "Resolved";
   return "Waiting";
+}
+
+function cleanStatus(status) {
+  return VALID_STATUSES.includes(status) ? status : "waiting";
+}
+
+function ticketNumberLabel(ticketNumber) {
+  return ticketNumber ? String(ticketNumber) : "-";
 }
 
 function buildQrImageUrl(link) {
@@ -180,55 +52,164 @@ function buildQrImageUrl(link) {
   return `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encoded}`;
 }
 
-function getCurrentAdminId() {
-  return sessionStorage.getItem(ADMIN_SESSION_KEY);
+function buildJoinUrl(queue) {
+  const joinLink = queue?.joinLink || (queue?.queueCode ? `/queue/${queue.queueCode}` : "");
+  if (!joinLink) return "";
+
+  try {
+    return new URL(joinLink, window.location.origin).toString();
+  } catch {
+    return joinLink;
+  }
 }
 
-function setCurrentAdminId(adminId) {
-  sessionStorage.setItem(ADMIN_SESSION_KEY, adminId);
+async function requestJson(path, options = {}) {
+  const response = await fetch(`${API_BASE}${path}`, {
+    method: options.method || "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+
+  const text = await response.text();
+  let data = {};
+
+  if (text) {
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { message: text };
+    }
+  }
+
+  if (!response.ok) {
+    throw new Error(data.message || data.error || `Request failed with ${response.status}`);
+  }
+
+  return data;
 }
 
-function clearCurrentAdminId() {
+function readJsonSession(key, fallback = null) {
+  try {
+    return JSON.parse(sessionStorage.getItem(key) || "null") ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function getAdminSession() {
+  return readJsonSession(ADMIN_SESSION_KEY, null);
+}
+
+function setAdminSession(session) {
+  sessionStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(session));
+}
+
+function updateAdminSession(patch) {
+  setAdminSession({
+    ...(getAdminSession() || {}),
+    ...patch,
+  });
+}
+
+function clearAdminSession() {
   sessionStorage.removeItem(ADMIN_SESSION_KEY);
 }
 
-function getCurrentAdmin(state) {
-  const adminId = getCurrentAdminId();
-  if (!adminId) return null;
-  return state.admins.find((admin) => admin.id === adminId) || null;
+function normalizeAdminResponse(data, fallbackEmail) {
+  const admin = data.admin || data;
+  return {
+    adminId: Number(admin.adminId ?? admin.id ?? data.adminId ?? data.id),
+    email: admin.email || data.email || fallbackEmail,
+  };
 }
 
-function getVenueByAdmin(state, adminId) {
-  return Object.values(state.venues).find((venue) => venue.adminId === adminId) || null;
+function getQueueCodeFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const queryCode = params.get("queueCode") || params.get("code");
+  if (queryCode) return queryCode;
+
+  const match = window.location.pathname.match(/\/queue\/([^/?#]+)/);
+  return match ? decodeURIComponent(match[1]) : "";
 }
 
-function getVenueByShopId(state, shopId) {
-  return state.venues[shopId] || null;
+function getSavedTicketId(queueCode) {
+  const tickets = readJsonSession(CUSTOMER_TICKET_KEY, {});
+  return tickets?.[queueCode] || null;
 }
 
-function uniqueVenueId(state, venueName) {
-  const base = slugify(venueName);
-  let candidate = base;
-  let index = 2;
-
-  while (state.venues[candidate]) {
-    candidate = `${base}-${index}`;
-    index += 1;
-  }
-
-  return candidate;
+function saveTicketId(queueCode, ticketId) {
+  const tickets = readJsonSession(CUSTOMER_TICKET_KEY, {});
+  tickets[queueCode] = ticketId;
+  sessionStorage.setItem(CUSTOMER_TICKET_KEY, JSON.stringify(tickets));
 }
 
-function clearMessage(node) {
-  node.textContent = "";
-  node.classList.add("hidden");
+function normalizeTicket(ticket) {
+  if (!ticket || typeof ticket !== "object") return null;
+
+  return {
+    ticketId: ticket.ticketId ?? ticket.id,
+    ticketNumber: ticket.ticketNumber ?? ticket.number,
+    customerName: ticket.customerName ?? ticket.name ?? "Guest",
+    customerPhone: ticket.customerPhone ?? ticket.phone ?? "",
+    answers: Array.isArray(ticket.answers) ? ticket.answers : [],
+    status: cleanStatus(ticket.status),
+    position: Number(ticket.position ?? 0),
+    estimatedWaitMinutes: Number(ticket.estimatedWaitMinutes ?? 0),
+    createdAt: ticket.createdAt || ticket.joinedAt || ticket.created_at || "",
+  };
 }
 
-function showMessage(node, message, type = "error") {
-  node.textContent = message;
-  node.classList.remove("hidden");
-  node.classList.toggle("success-text", type === "success");
-  node.classList.toggle("inline-error", type !== "success");
+function normalizeTickets(queue) {
+  const rawTickets = queue?.tickets || queue?.customers || queue?.queue || [];
+  return Array.isArray(rawTickets)
+    ? rawTickets.map(normalizeTicket).filter(Boolean)
+    : [];
+}
+
+function extractQuestions() {
+  return [...document.querySelectorAll("[data-question-row]")]
+    .map((row) => ({
+      questionText: row.querySelector("[data-question-field='questionText']")?.value.trim() || "",
+      questionType: row.querySelector("[data-question-field='questionType']")?.value || "text",
+      isRequired: Boolean(row.querySelector("[data-question-field='isRequired']")?.checked),
+    }))
+    .filter((question) => question.questionText);
+}
+
+function addQuestionRow(question = {}) {
+  const questionList = document.getElementById("questionList");
+  if (!questionList) return;
+
+  const row = document.createElement("div");
+  row.className = "question-row";
+  row.dataset.questionRow = "true";
+  row.innerHTML = `
+    <label>
+      <span>Question</span>
+      <input data-question-field="questionText" type="text" maxlength="80" placeholder="How many pax?" value="${escapeHtml(question.questionText || "")}" />
+    </label>
+    <label>
+      <span>Type</span>
+      <select data-question-field="questionType">
+        <option value="text">Text</option>
+        <option value="number">Number</option>
+      </select>
+    </label>
+    <label class="checkbox-label">
+      <input data-question-field="isRequired" type="checkbox" ${question.isRequired !== false ? "checked" : ""} />
+      <span>Required</span>
+    </label>
+    <button type="button" class="pill-button danger-button" data-remove-question>Remove</button>
+  `;
+
+  row.querySelector("[data-question-field='questionType']").value = question.questionType || "text";
+  row.querySelector("[data-remove-question]").addEventListener("click", () => {
+    row.remove();
+  });
+  questionList.appendChild(row);
 }
 
 function initAdminPage() {
@@ -240,21 +221,25 @@ function initAdminPage() {
   const logoutButton = document.getElementById("logoutButton");
   const signupForm = document.getElementById("signupForm");
   const loginForm = document.getElementById("loginForm");
+  const queueForm = document.getElementById("queueForm");
   const signupMessage = document.getElementById("signupMessage");
   const loginMessage = document.getElementById("loginMessage");
+  const queueMessage = document.getElementById("queueMessage");
   const loginTabButton = document.getElementById("loginTabButton");
   const signupTabButton = document.getElementById("signupTabButton");
   const authPanels = document.querySelectorAll("[data-auth-panel]");
-  const storeForm = document.getElementById("storeForm");
-  const storeNameInput = document.getElementById("storeNameInput");
+  const addQuestionButton = document.getElementById("addQuestionButton");
+  const questionList = document.getElementById("questionList");
   const joinLinkNode = document.getElementById("joinLink");
   const qrImage = document.getElementById("qrImage");
   const copyLinkButton = document.getElementById("copyLinkButton");
   const callNextButton = document.getElementById("callNextButton");
-  const clearQueueButton = document.getElementById("clearQueueButton");
   const queueList = document.getElementById("queueList");
   const adminIdentity = document.getElementById("adminIdentity");
-  const venueSubheading = document.getElementById("venueSubheading");
+  const adminSubheading = document.getElementById("adminSubheading");
+  let currentQueue = null;
+  let currentTickets = [];
+  let refreshTimer = null;
 
   function setAuthTab(tab) {
     authPanels.forEach((panel) => {
@@ -266,42 +251,69 @@ function initAdminPage() {
     clearMessage(signupMessage);
   }
 
-  function renderAdmin() {
-    const state = loadState();
-    const admin = getCurrentAdmin(state);
-    const venue = admin ? getVenueByAdmin(state, admin.id) : null;
+  function renderShell() {
+    const adminSession = getAdminSession();
+    const isSignedIn = Boolean(adminSession?.adminId);
 
-    authPanel.classList.toggle("hidden", Boolean(admin && venue));
-    adminApp.classList.toggle("hidden", !(admin && venue));
-    logoutButton.classList.toggle("hidden", !(admin && venue));
-    adminIdentity.classList.toggle("hidden", !(admin && venue));
+    authPanel.classList.toggle("hidden", isSignedIn);
+    adminApp.classList.toggle("hidden", !isSignedIn);
+    logoutButton.classList.toggle("hidden", !isSignedIn);
+    adminIdentity.classList.toggle("hidden", !isSignedIn);
+    adminIdentity.textContent = isSignedIn ? adminSession.email || `Admin ${adminSession.adminId}` : "";
+    adminSubheading.textContent = isSignedIn
+      ? "Create a queue, share the QFlow link, and manage live ticket statuses."
+      : "Create an account or sign in to manage your venue.";
+  }
 
-    if (!(admin && venue)) {
-      adminIdentity.textContent = "";
-      venueSubheading.textContent = "Create an account or sign in to manage your venue.";
-      return;
+  function renderQueueArtifacts() {
+    const joinUrl = buildJoinUrl(currentQueue);
+    joinLinkNode.textContent = joinUrl || "Create a queue to generate a join link.";
+    joinLinkNode.href = joinUrl || "#";
+    copyLinkButton.disabled = !joinUrl;
+    qrImage.classList.toggle("hidden", !joinUrl);
+    if (joinUrl) {
+      qrImage.src = currentQueue.qrImage || currentQueue.qrCode || buildQrImageUrl(joinUrl);
+    }
+  }
+
+  function populateQueueForm(queue) {
+    if (!queue?.queueCode || queueForm.dataset.loadedQueueCode === queue.queueCode) return;
+
+    document.getElementById("queueNameInput").value = queue.queueName || "";
+    document.getElementById("businessNameInput").value = queue.businessName || "";
+    document.getElementById("averageServiceTimeInput").value = queue.averageServiceTime || 5;
+    questionList.innerHTML = "";
+
+    const questions = Array.isArray(queue.questions) ? queue.questions : [];
+    if (questions.length > 0) {
+      questions.forEach(addQuestionRow);
+    } else {
+      addQuestionRow({ isRequired: true });
     }
 
-    const joinLink = shopJoinLink(venue.id);
-    storeNameInput.value = venue.name;
-    adminIdentity.textContent = admin.email;
-    venueSubheading.textContent = `Signed in to manage ${venue.name}`;
-    joinLinkNode.textContent = joinLink;
-    joinLinkNode.href = joinLink;
-    qrImage.src = buildQrImageUrl(joinLink);
+    queueForm.dataset.loadedQueueCode = queue.queueCode;
+  }
 
-    const waiting = getWaitingCustomers(venue.queue);
-    const called = getCalledCustomers(venue.queue);
-    const seated = getSeatedCustomers(venue.queue);
+  function renderTickets() {
+    const waiting = currentTickets.filter((ticket) => ticket.status === "waiting");
+    const called = currentTickets.filter((ticket) => ticket.status === "called");
+    const resolved = currentTickets.filter((ticket) => ticket.status === "resolved");
 
     setText("waitingCount", String(waiting.length));
     setText("calledCount", String(called.length));
-    setText("seatedCount", String(seated.length));
-
+    setText("resolvedCount", String(resolved.length));
     callNextButton.disabled = waiting.length === 0;
     queueList.innerHTML = "";
 
-    if (venue.queue.length === 0) {
+    if (!currentQueue?.queueCode) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.textContent = "Create a queue to start receiving guests.";
+      queueList.appendChild(empty);
+      return;
+    }
+
+    if (currentTickets.length === 0) {
       const empty = document.createElement("div");
       empty.className = "empty-state";
       empty.textContent = "No guests in the waitlist yet.";
@@ -309,232 +321,210 @@ function initAdminPage() {
       return;
     }
 
-    const sortedQueue = [...venue.queue].sort((a, b) => a.number - b.number);
+    [...currentTickets]
+      .sort((a, b) => (a.ticketNumber || 0) - (b.ticketNumber || 0))
+      .forEach((ticket) => {
+        const item = document.createElement("article");
+        item.className = "queue-item";
+        const answerSummary = ticket.answers
+          .map((answer) => answer.answerText || answer.value || "")
+          .filter(Boolean)
+          .join(" | ");
+        const joinedAt = ticket.createdAt
+          ? new Date(ticket.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          : "";
 
-    sortedQueue.forEach((customer) => {
-      const item = document.createElement("article");
-      item.className = "queue-item";
-      item.innerHTML = `
-        <div class="queue-item-head">
-          <div>
-            <p class="mini-label">Ticket ${formatQueueNumber(customer.number)}</p>
-            <h3>${customer.name}</h3>
+        item.innerHTML = `
+          <div class="queue-item-head">
+            <div>
+              <p class="mini-label">Ticket ${escapeHtml(ticketNumberLabel(ticket.ticketNumber))}</p>
+              <h3>${escapeHtml(ticket.customerName)}</h3>
+            </div>
+            <span class="status-badge ${ticket.status}">${statusLabel(ticket.status)}</span>
           </div>
-          <span class="status-badge ${customer.status}">${statusLabel(customer.status)}</span>
-        </div>
-        <div class="queue-item-meta">
-          <span>Party of ${customer.partySize}</span>
-          <span>Joined ${new Date(customer.joinedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
-        </div>
-        <div class="queue-actions"></div>
-      `;
+          <div class="queue-item-meta">
+            ${ticket.customerPhone ? `<span>${escapeHtml(ticket.customerPhone)}</span>` : ""}
+            ${answerSummary ? `<span>${escapeHtml(answerSummary)}</span>` : ""}
+            ${joinedAt ? `<span>Joined ${escapeHtml(joinedAt)}</span>` : ""}
+          </div>
+          <div class="queue-actions"></div>
+        `;
 
-      const actions = item.querySelector(".queue-actions");
+        const actions = item.querySelector(".queue-actions");
 
-      if (customer.status === "waiting") {
-        const callButton = document.createElement("button");
-        callButton.className = "pill-button";
-        callButton.textContent = "Call guest";
-        callButton.addEventListener("click", () => setCustomerStatus(customer.id, "called"));
-        actions.appendChild(callButton);
-      }
+        if (ticket.status === "waiting") {
+          const callButton = document.createElement("button");
+          callButton.className = "pill-button";
+          callButton.textContent = "Call guest";
+          callButton.addEventListener("click", () => updateTicketStatus(ticket.ticketId, "called"));
+          actions.appendChild(callButton);
+        }
 
-      if (customer.status === "called") {
-        const seatedButton = document.createElement("button");
-        seatedButton.className = "pill-button";
-        seatedButton.textContent = "Mark seated";
-        seatedButton.addEventListener("click", () => setCustomerStatus(customer.id, "seated"));
-        actions.appendChild(seatedButton);
-      }
+        if (ticket.status === "called") {
+          const resolveButton = document.createElement("button");
+          resolveButton.className = "pill-button";
+          resolveButton.textContent = "Resolve";
+          resolveButton.addEventListener("click", () => updateTicketStatus(ticket.ticketId, "resolved"));
+          actions.appendChild(resolveButton);
+        }
 
-      if (customer.status !== "waiting") {
-        const revertButton = document.createElement("button");
-        revertButton.className = "pill-button";
-        revertButton.textContent = "Move back to waiting";
-        revertButton.addEventListener("click", () => setCustomerStatus(customer.id, "waiting"));
-        actions.appendChild(revertButton);
-      }
-
-      const removeButton = document.createElement("button");
-      removeButton.className = "pill-button danger-button";
-      removeButton.textContent = "Remove";
-      removeButton.addEventListener("click", () => removeCustomer(customer.id));
-      actions.appendChild(removeButton);
-
-      queueList.appendChild(item);
-    });
+        queueList.appendChild(item);
+      });
   }
 
-  function setCustomerStatus(customerId, status) {
-    const adminId = getCurrentAdminId();
-    if (!adminId) return;
+  function renderDashboard() {
+    renderShell();
+    renderQueueArtifacts();
+    renderTickets();
+  }
 
-    updateState((state) => {
-      const venue = getVenueByAdmin(state, adminId);
-      if (!venue) return state;
+  async function loadQueueDashboard() {
+    const adminSession = getAdminSession();
+    const queueCode = adminSession?.queueCode;
+    if (!queueCode) {
+      currentQueue = null;
+      currentTickets = [];
+      renderDashboard();
+      return;
+    }
 
-      return {
-        ...state,
-        venues: {
-          ...state.venues,
-          [venue.id]: {
-            ...venue,
-            queue: venue.queue.map((item) => (
-              item.id === customerId ? { ...item, status } : item
-            )),
-          },
-        },
+    try {
+      const queue = await requestJson(`/api/queues/${encodeURIComponent(queueCode)}`);
+      currentQueue = {
+        ...queue,
+        queueCode: queue.queueCode || queueCode,
+        joinLink: queue.joinLink || `/queue/${queue.queueCode || queueCode}`,
       };
-    });
-
-    renderAdmin();
+      currentTickets = normalizeTickets(queue);
+      populateQueueForm(currentQueue);
+      renderDashboard();
+    } catch (error) {
+      showMessage(queueMessage, error.message);
+      renderDashboard();
+    }
   }
 
-  function removeCustomer(customerId) {
-    const adminId = getCurrentAdminId();
-    if (!adminId) return;
-
-    updateState((state) => {
-      const venue = getVenueByAdmin(state, adminId);
-      if (!venue) return state;
-
-      return {
-        ...state,
-        venues: {
-          ...state.venues,
-          [venue.id]: {
-            ...venue,
-            queue: venue.queue.filter((item) => item.id !== customerId),
-          },
-        },
-      };
+  async function updateTicketStatus(ticketId, status) {
+    if (!ticketId) return;
+    await requestJson(`/api/tickets/${encodeURIComponent(ticketId)}/status`, {
+      method: "PATCH",
+      body: { status },
     });
-
-    renderAdmin();
+    await loadQueueDashboard();
   }
 
-  signupForm.addEventListener("submit", (event) => {
+  signupForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     clearMessage(signupMessage);
 
+    const businessName = document.getElementById("signupBusinessName").value.trim();
     const email = document.getElementById("signupEmail").value.trim().toLowerCase();
     const password = document.getElementById("signupPassword").value.trim();
-    const venueName = document.getElementById("signupVenueName").value.trim();
-    const existingState = loadState();
 
-    if (!email || !password || !venueName) {
+    if (!businessName || !email || !password) {
       showMessage(signupMessage, "Please complete all fields.");
       return;
     }
 
-    if (password.length < 4) {
-      showMessage(signupMessage, "Password must be at least 4 characters.");
-      return;
+    try {
+      const data = await requestJson("/api/admins/signup", {
+        method: "POST",
+        body: { businessName, email, password },
+      });
+      const admin = normalizeAdminResponse(data, email);
+      if (!admin.adminId) throw new Error("Signup response did not include adminId.");
+      setAdminSession(admin);
+      document.getElementById("businessNameInput").value = businessName;
+      signupForm.reset();
+      renderDashboard();
+      await loadQueueDashboard();
+    } catch (error) {
+      showMessage(signupMessage, error.message);
     }
-
-    if (existingState.admins.find((admin) => admin.email === email)) {
-      showMessage(signupMessage, "An account with this email already exists.");
-      return;
-    }
-
-    const nextState = updateState((state) => {
-      const adminId = crypto.randomUUID();
-      const venueId = uniqueVenueId(state, venueName);
-
-      return {
-        ...state,
-        admins: [
-          ...state.admins,
-          {
-            id: adminId,
-            email,
-            password,
-            venueId,
-            createdAt: new Date().toISOString(),
-          },
-        ],
-        venues: {
-          ...state.venues,
-          [venueId]: createVenue({
-            id: venueId,
-            name: venueName,
-            adminId,
-          }),
-        },
-      };
-    });
-
-    const createdAdmin = nextState.admins.find((admin) => admin.email === email);
-    if (!createdAdmin) {
-      showMessage(signupMessage, "We couldn't create the account. Please try again.");
-      return;
-    }
-
-    setCurrentAdminId(createdAdmin.id);
-    signupForm.reset();
-    renderAdmin();
   });
 
-  loginForm.addEventListener("submit", (event) => {
+  loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     clearMessage(loginMessage);
 
     const email = document.getElementById("loginEmail").value.trim().toLowerCase();
     const password = document.getElementById("loginPassword").value.trim();
-    const state = loadState();
-    const admin = state.admins.find((item) => item.email === email && item.password === password);
 
-    if (!admin) {
-      showMessage(loginMessage, "Email or password is incorrect.");
+    try {
+      const data = await requestJson("/api/admins/login", {
+        method: "POST",
+        body: { email, password },
+      });
+      const admin = normalizeAdminResponse(data, email);
+      if (!admin.adminId) throw new Error("Login response did not include adminId.");
+      setAdminSession({
+        ...admin,
+        queueCode: data.queueCode || data.queue?.queueCode || data.admin?.queueCode,
+      });
+      loginForm.reset();
+      renderDashboard();
+      await loadQueueDashboard();
+    } catch (error) {
+      showMessage(loginMessage, error.message);
+    }
+  });
+
+  queueForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    clearMessage(queueMessage);
+
+    const adminSession = getAdminSession();
+    if (!adminSession?.adminId) return;
+
+    const queueName = document.getElementById("queueNameInput").value.trim();
+    const businessName = document.getElementById("businessNameInput").value.trim();
+    const averageServiceTime = Number(document.getElementById("averageServiceTimeInput").value);
+    const questions = extractQuestions();
+
+    if (!queueName || !businessName || !averageServiceTime) {
+      showMessage(queueMessage, "Queue name, business name, and average service time are required.");
       return;
     }
 
-    setCurrentAdminId(admin.id);
-    loginForm.reset();
-    renderAdmin();
-  });
-
-  loginTabButton.addEventListener("click", () => {
-    setAuthTab("login");
-  });
-
-  signupTabButton.addEventListener("click", () => {
-    setAuthTab("signup");
-  });
-
-  logoutButton.addEventListener("click", () => {
-    clearCurrentAdminId();
-    renderAdmin();
-  });
-
-  storeForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-    const adminId = getCurrentAdminId();
-    const name = storeNameInput.value.trim() || "Harbor House";
-    if (!adminId) return;
-
-    updateState((state) => {
-      const venue = getVenueByAdmin(state, adminId);
-      if (!venue) return state;
-
-      return {
-        ...state,
-        venues: {
-          ...state.venues,
-          [venue.id]: {
-            ...venue,
-            name,
-          },
+    try {
+      const queue = await requestJson("/api/queues", {
+        method: "POST",
+        body: {
+          adminId: adminSession.adminId,
+          queueName,
+          businessName,
+          averageServiceTime,
+          questions,
         },
-      };
-    });
-
-    renderAdmin();
+      });
+      currentQueue = queue;
+      currentTickets = normalizeTickets(queue);
+      updateAdminSession({ queueCode: queue.queueCode });
+      showMessage(queueMessage, "Queue created. Your QFlow join link is ready.", "success");
+      renderDashboard();
+      await loadQueueDashboard();
+    } catch (error) {
+      showMessage(queueMessage, error.message);
+    }
   });
+
+  loginTabButton.addEventListener("click", () => setAuthTab("login"));
+  signupTabButton.addEventListener("click", () => setAuthTab("signup"));
+  logoutButton.addEventListener("click", () => {
+    clearAdminSession();
+    currentQueue = null;
+    currentTickets = [];
+    renderDashboard();
+  });
+
+  addQuestionButton.addEventListener("click", () => addQuestionRow({ isRequired: true }));
 
   copyLinkButton.addEventListener("click", async () => {
+    const joinUrl = buildJoinUrl(currentQueue);
+    if (!joinUrl) return;
+
     try {
-      await navigator.clipboard.writeText(joinLinkNode.href);
+      await navigator.clipboard.writeText(joinUrl);
       copyLinkButton.textContent = "Copied";
       setTimeout(() => {
         copyLinkButton.textContent = "Copy link";
@@ -544,74 +534,64 @@ function initAdminPage() {
     }
   });
 
-  callNextButton.addEventListener("click", () => {
-    const adminId = getCurrentAdminId();
-    if (!adminId) return;
+  callNextButton.addEventListener("click", async () => {
+    const nextTicket = [...currentTickets]
+      .filter((ticket) => ticket.status === "waiting")
+      .sort((a, b) => (a.position || a.ticketNumber || 0) - (b.position || b.ticketNumber || 0))[0];
 
-    updateState((state) => {
-      const venue = getVenueByAdmin(state, adminId);
-      if (!venue) return state;
-
-      const nextCustomer = [...venue.queue]
-        .filter((item) => item.status === "waiting")
-        .sort((a, b) => a.number - b.number)[0];
-
-      if (!nextCustomer) return state;
-
-      return {
-        ...state,
-        venues: {
-          ...state.venues,
-          [venue.id]: {
-            ...venue,
-            queue: venue.queue.map((item) => (
-              item.id === nextCustomer.id ? { ...item, status: "called" } : item
-            )),
-          },
-        },
-      };
-    });
-
-    renderAdmin();
+    if (nextTicket) {
+      await updateTicketStatus(nextTicket.ticketId, "called");
+    }
   });
 
-  clearQueueButton.addEventListener("click", () => {
-    const adminId = getCurrentAdminId();
-    if (!adminId) return;
-
-    updateState((state) => {
-      const venue = getVenueByAdmin(state, adminId);
-      if (!venue) return state;
-
-      return {
-        ...state,
-        venues: {
-          ...state.venues,
-          [venue.id]: {
-            ...venue,
-            queue: [],
-            counters: {
-              ...venue.counters,
-              lastNumber: 0,
-            },
-          },
-        },
-      };
-    });
-
-    renderAdmin();
+  addQuestionRow({
+    questionText: "How many pax?",
+    questionType: "number",
+    isRequired: true,
   });
-
-  window.addEventListener("storage", renderAdmin);
+  addQuestionRow({
+    questionText: "Dine in or takeaway?",
+    questionType: "text",
+    isRequired: true,
+  });
   setAuthTab("login");
-  renderAdmin();
+  renderDashboard();
+  loadQueueDashboard();
+  refreshTimer = setInterval(loadQueueDashboard, 5000);
+  window.addEventListener("beforeunload", () => clearInterval(refreshTimer));
+}
+
+function renderQuestionFields(questions) {
+  const questionFields = document.getElementById("questionFields");
+  questionFields.innerHTML = "";
+
+  questions.forEach((question) => {
+    const label = document.createElement("label");
+    const inputType = question.questionType === "number" ? "number" : "text";
+    label.innerHTML = `
+      <span>${escapeHtml(question.questionText)}</span>
+      <input
+        data-question-id="${escapeHtml(question.questionId)}"
+        type="${inputType}"
+        ${question.isRequired ? "required" : ""}
+      />
+    `;
+    questionFields.appendChild(label);
+  });
+}
+
+function collectAnswers() {
+  return [...document.querySelectorAll("[data-question-id]")].map((input) => ({
+    questionId: Number(input.dataset.questionId),
+    answerText: input.value.trim(),
+  }));
 }
 
 function initCustomerPage() {
   const joinForm = document.getElementById("joinForm");
   if (!joinForm) return;
 
-  const shopId = getShopIdFromUrl();
+  const queueCode = getQueueCodeFromUrl();
   const joinPanel = document.getElementById("joinPanel");
   const ticketPanel = document.getElementById("ticketPanel");
   const turnModal = document.getElementById("turnModal");
@@ -620,47 +600,38 @@ function initCustomerPage() {
   const customerPageEyebrow = document.getElementById("customerPageEyebrow");
   const joinHint = document.getElementById("joinHint");
   const unavailableState = document.getElementById("unavailableState");
+  let currentQueue = null;
+  let currentTicket = null;
   let modalShown = false;
+  let pollTimer = null;
 
-  function renderCustomer() {
-    const state = loadState();
-    const venue = getVenueByShopId(state, shopId);
+  function showUnavailable(message = "This waitlist link is no longer active.") {
+    joinPanel.classList.add("hidden");
+    ticketPanel.classList.add("hidden");
+    unavailableState.classList.remove("hidden");
+    customerPageTitle.textContent = "This waitlist is unavailable";
+    customerPageEyebrow.textContent = "QFlow";
+    setText("unavailableMessage", message);
+  }
 
-    if (!venue) {
-      joinPanel.classList.add("hidden");
-      ticketPanel.classList.add("hidden");
-      unavailableState.classList.remove("hidden");
-      customerPageTitle.textContent = "This waitlist is unavailable";
-      customerPageEyebrow.textContent = "QueueFlow";
-      return;
-    }
-
+  function renderQueue() {
     unavailableState.classList.add("hidden");
-    customerPageTitle.textContent = `Join ${venue.name}`;
-    customerPageEyebrow.textContent = venue.name;
-    joinHint.textContent = `Add your details to join the ${venue.name} waitlist.`;
+    customerPageTitle.textContent = `Join ${currentQueue.businessName}`;
+    customerPageEyebrow.textContent = currentQueue.queueName;
+    joinHint.textContent = `Add your details to join the ${currentQueue.businessName} waitlist.`;
+    renderQuestionFields(currentQueue.questions || []);
+  }
 
-    const storedTicketId = getStoredTicket(shopId);
-    const currentTicket = venue.queue.find((item) => item.id === storedTicketId);
-
-    if (!currentTicket) {
-      joinPanel.classList.remove("hidden");
-      ticketPanel.classList.add("hidden");
-      turnModal.classList.add("hidden");
-      modalShown = false;
-      return;
-    }
+  function renderTicket(ticket) {
+    currentTicket = normalizeTicket(ticket);
+    if (!currentTicket) return;
 
     joinPanel.classList.add("hidden");
     ticketPanel.classList.remove("hidden");
-
-    const waitingAhead = venue.queue
-      .filter((item) => item.status === "waiting" && item.number < currentTicket.number)
-      .length;
-
-    setText("ticketNumber", formatQueueNumber(currentTicket.number));
-    setText("ticketSummary", `${currentTicket.name}, party of ${currentTicket.partySize}.`);
-    setText("peopleAhead", String(waitingAhead));
+    setText("ticketNumber", ticketNumberLabel(currentTicket.ticketNumber));
+    setText("ticketSummary", `${currentQueue?.businessName || "QFlow"} ticket ${ticketNumberLabel(currentTicket.ticketNumber)}.`);
+    setText("queuePosition", String(currentTicket.position || 0));
+    setText("estimatedWaitMinutes", String(currentTicket.estimatedWaitMinutes || 0));
     setText("customerStatusText", statusLabel(currentTicket.status));
 
     const badge = document.getElementById("statusBadge");
@@ -680,67 +651,78 @@ function initCustomerPage() {
     }
   }
 
-  joinForm.addEventListener("submit", (event) => {
+  async function pollTicketStatus() {
+    const ticketId = currentTicket?.ticketId || getSavedTicketId(queueCode);
+    if (!ticketId) return;
+
+    try {
+      const ticket = await requestJson(`/api/tickets/${encodeURIComponent(ticketId)}/status`);
+      renderTicket(ticket);
+    } catch (error) {
+      showUnavailable(error.message);
+    }
+  }
+
+  async function loadQueue() {
+    if (!queueCode) {
+      showUnavailable("Open a valid QFlow join link or scan a queue QR code.");
+      return;
+    }
+
+    try {
+      currentQueue = await requestJson(`/api/queues/${encodeURIComponent(queueCode)}`);
+      currentQueue.queueCode = currentQueue.queueCode || queueCode;
+      renderQueue();
+
+      const savedTicketId = getSavedTicketId(queueCode);
+      if (savedTicketId) {
+        await pollTicketStatus();
+        pollTimer = setInterval(pollTicketStatus, 3000);
+      } else {
+        joinPanel.classList.remove("hidden");
+        ticketPanel.classList.add("hidden");
+      }
+    } catch (error) {
+      showUnavailable(error.message);
+    }
+  }
+
+  joinForm.addEventListener("submit", async (event) => {
     event.preventDefault();
 
-    const name = document.getElementById("customerName").value.trim();
-    const partySize = Number(document.getElementById("partySize").value);
-    if (!name || partySize < 1) return;
+    const customerName = document.getElementById("customerName").value.trim();
+    const customerPhone = document.getElementById("customerPhone").value.trim();
+    const answers = collectAnswers();
+    if (!customerName || !customerPhone) return;
 
-    const nextState = updateState((state) => {
-      const venue = getVenueByShopId(state, shopId);
-      if (!venue) return state;
-
-      const nextNumber = venue.counters.lastNumber + 1;
-
-      return {
-        ...state,
-        venues: {
-          ...state.venues,
-          [venue.id]: {
-            ...venue,
-            counters: {
-              ...venue.counters,
-              lastNumber: nextNumber,
-            },
-            queue: [
-              ...venue.queue,
-              {
-                id: crypto.randomUUID(),
-                shopId,
-                name,
-                partySize,
-                number: nextNumber,
-                status: "waiting",
-                joinedAt: new Date().toISOString(),
-              },
-            ],
-          },
+    try {
+      const ticket = await requestJson(`/api/queues/${encodeURIComponent(queueCode)}/join`, {
+        method: "POST",
+        body: {
+          customerName,
+          customerPhone,
+          answers,
         },
-      };
-    });
-
-    const venue = getVenueByShopId(nextState, shopId);
-    const newTicket = venue ? venue.queue[venue.queue.length - 1] : null;
-    if (!newTicket) return;
-
-    storeTicket(shopId, newTicket.id);
-    joinForm.reset();
-    document.getElementById("partySize").value = "2";
-    renderCustomer();
+      });
+      saveTicketId(queueCode, ticket.ticketId);
+      joinForm.reset();
+      renderTicket(ticket);
+      clearInterval(pollTimer);
+      pollTimer = setInterval(pollTicketStatus, 3000);
+    } catch (error) {
+      showUnavailable(error.message);
+    }
   });
 
   dismissTurnModal.addEventListener("click", () => {
     turnModal.classList.add("hidden");
   });
 
-  window.addEventListener("storage", renderCustomer);
-  renderCustomer();
-  setInterval(renderCustomer, 3000);
+  loadQueue();
+  window.addEventListener("beforeunload", () => clearInterval(pollTimer));
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  loadState();
   initAdminPage();
   initCustomerPage();
 });
